@@ -1,0 +1,340 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Manager Julie | Homepage</title>
+
+<!-- FAVICON -->
+<link rel="icon" type="image/x-icon" href="dgcesportsfavicon.ico">
+
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<style>
+:root{
+  --teal-deep:#073b3a;
+  --teal:#0f766e;
+  --teal-bright:#14b8a6;
+  --gold:#d6b56d;
+  --gold-light:#f2dfad;
+  --glass-bg:rgba(15,118,110,.22);
+  --text-main:#ffffff;
+}
+
+/* RESET */
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+
+html, body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",Arial,sans-serif;
+  background:url("dgcesportsbackground.png") center/cover fixed no-repeat;
+  color:var(--text-main);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+a{text-decoration:none;color:inherit}
+a:focus,a:active{outline:none}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:rgba(214,181,109,.12)}
+::-webkit-scrollbar-thumb{
+  background:linear-gradient(180deg,var(--teal-bright),var(--gold));
+  border-radius:10px;
+}
+
+/* LOADER */
+#loader{
+  position:fixed;
+  inset:0;
+  background:linear-gradient(135deg,var(--teal-deep),var(--teal));
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  z-index:9999;
+  transition:.4s ease;
+}
+#loader.fade-out{opacity:0;visibility:hidden}
+
+.loader-content{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+.loader-content img{width:190px;margin-bottom:18px;max-width:80vw}
+
+.arc-spinner{
+  width:38px;height:38px;border-radius:50%;
+  border:4px solid rgba(242,223,173,.25);
+  border-top-color:var(--gold-light);
+  border-left-color:transparent;
+  border-bottom-color:transparent;
+  animation:spin .65s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* HEADER */
+header{
+  position:sticky;top:0;z-index:1000;
+  display:flex;justify-content:space-between;align-items:center;
+  padding:14px 16px;
+  backdrop-filter:blur(18px);
+  background:linear-gradient(270deg,var(--teal-deep),var(--teal),#b18a45,var(--teal-deep));
+  background-size:400% 400%;
+  animation:flow 12s ease infinite;
+  flex-wrap:wrap;
+  gap:10px;
+}
+@keyframes flow{
+  0%{background-position:0%}
+  50%{background-position:100%}
+  100%{background-position:0%}
+}
+
+.header-left{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex:1;
+  min-width:0;
+}
+.header-left img{height:40px;max-height:40px;width:auto}
+
+/* MOTTO */
+.motto{
+  font-size:14px;
+  font-weight:600;
+  font-style:italic;
+  letter-spacing:.4px;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  flex:1;
+}
+.motto i{
+  opacity:.95;
+  font-size:14px;
+  flex-shrink:0;
+}
+
+/* ICONS */
+.header-icons{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-shrink:0;
+  overflow-x:auto;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+  max-width:100%;
+}
+.header-icons::-webkit-scrollbar{display:none}
+
+.header-icons a,.header-icons button{
+  width:38px;height:38px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:12px;
+  transition:.3s;
+  position:relative;
+  flex-shrink:0;
+  border:1px solid rgba(242,223,173,.42);
+  color:var(--gold-light);
+  background:rgba(4,45,44,.28);
+  cursor:pointer;
+  font:inherit;
+}
+
+.header-left img{display:block;background:transparent;object-fit:contain}
+.header-icons i{font-size:16px}
+.header-icons a:hover,.header-icons button:hover{box-shadow:0 0 14px rgba(214,181,109,.55);border-color:var(--gold-light)}
+.header-icons a.active,.header-icons button.active{animation:pulse 1.8s infinite}
+.header-icons button{outline:none;appearance:none;-webkit-appearance:none;padding:0}
+
+@keyframes pulse{
+  0%{box-shadow:0 0 0 rgba(214,181,109,.25)}
+  70%{box-shadow:0 0 22px rgba(214,181,109,.8)}
+  100%{box-shadow:0 0 0 rgba(214,181,109,.25)}
+}
+
+/* BADGE - GOLD CIRCLE */
+.badge{
+  position:absolute;
+  top:2px;right:2px;
+  background:var(--gold);
+  color:#fff;
+  font-size:10px;
+  font-weight:bold;
+  min-width:18px;
+  height:18px;
+  padding:0 4px;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border:2px solid #fff;
+  box-shadow:0 2px 4px rgba(0,0,0,.2);
+  z-index:10;
+  display:none; /* Hidden by default */
+}
+
+.badge.show{
+  display:flex !important;
+}
+
+/* NOTIF WIGGLE + GLOW */
+@keyframes wiggleGlow {
+  0% { transform: rotate(0deg); text-shadow: 0 0 2px var(--gold); }
+  15% { transform: rotate(15deg); text-shadow: 0 0 6px var(--gold-light); }
+  30% { transform: rotate(-15deg); text-shadow: 0 0 6px var(--gold); }
+  45% { transform: rotate(10deg); text-shadow: 0 0 6px var(--gold-light); }
+  60% { transform: rotate(-10deg); text-shadow: 0 0 6px var(--gold); }
+  75% { transform: rotate(5deg); text-shadow: 0 0 6px var(--gold-light); }
+  100% { transform: rotate(0deg); text-shadow: 0 0 2px var(--gold); }
+}
+
+.wiggleGlow {
+  animation: wiggleGlow 0.8s ease-in-out infinite;
+}
+
+/* CERTIFICATE SIGNATURE */
+#certificateSignature, #certificate-signature, .certificate-signature,
+.certificate-signature img, img.certificate-signature, .signature-image{
+  width:150px;max-width:150px;height:auto;object-fit:contain;
+}
+
+/* MOBILE RESPONSIVE */
+@media (max-width: 480px) {
+  header{padding:12px 10px}
+  .header-left img{height:36px}
+  .motto{font-size:12px}
+  .motto i{font-size:12px}
+  .header-icons a,.header-icons button{width:34px;height:34px}
+  .header-icons i{font-size:14px}
+  .badge{min-width:16px;height:16px;font-size:9px;top:1px;right:1px}
+}
+
+@media (max-width: 360px) {
+  .header-icons a,.header-icons button{width:32px;height:32px}
+  .header-icons i{font-size:13px}
+  .motto{font-size:11px}
+}
+
+/* TABLET */
+@media (min-width: 768px) and (max-width: 1024px) {
+  header{padding:16px 20px}
+  .header-left img{height:44px}
+  .motto{font-size:16px}
+  .header-icons a,.header-icons button{width:42px;height:42px}
+  .header-icons i{font-size:18px}
+}
+
+/* DESKTOP */
+@media (min-width: 1025px) {
+  header{padding:18px 26px}
+  .header-left{gap:14px}
+  .header-left img{height:46px}
+  .motto{font-size:18px;letter-spacing:.6px}
+  .motto i{font-size:17px}
+  .header-icons{gap:10px}
+  .header-icons a,.header-icons button{width:42px;height:42px;border-radius:14px}
+  .header-icons i{font-size:18px}
+  .badge{top:4px;right:4px;padding:2px 6px;font-size:10px}
+}
+</style>
+</head>
+
+<body>
+
+<!-- AUDIO -->
+<audio id="bgMusic" src="coffee.mp3" loop></audio>
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="loader-content">
+    <img src="dgcesportslogo.png" alt="Logo">
+    <div class="arc-spinner"></div>
+  </div>
+</div>
+
+<header>
+  <div class="header-left">
+    <a href="index.html" aria-label="DGC eSports Home"><img src="dgcesportslogo.png" alt="DGC eSports Logo"></a>
+    <div class="motto" id="motto"></div>
+  </div>
+
+  <nav class="header-icons" aria-label="Header navigation">
+    <a href="dgcesportssitemap.html" title="Site Map" aria-label="Site Map"><i class="fas fa-map"></i></a>
+    <button id="musicToggle" type="button" title="Toggle music" aria-label="Toggle music" aria-pressed="false"><i class="fas fa-music"></i></button>
+    <button id="backButton" type="button" title="Left click: Back | Right click: Previous page" aria-label="Back or previous page"><i class="fas fa-arrow-left"></i></button>
+  </nav>
+</header>
+
+<script>
+const loader = document.getElementById("loader");
+const bgMusic = document.getElementById("bgMusic");
+const musicToggle = document.getElementById("musicToggle");
+const backButton = document.getElementById("backButton");
+
+/* LOADER */
+window.addEventListener("load",()=>{
+  setTimeout(()=>loader.classList.add("fade-out"),250);
+});
+
+/* MUSIC */
+let musicOn=false;
+musicToggle.addEventListener("click", async ()=>{
+  if(!musicOn){
+    try{
+      await bgMusic.play();
+      musicOn=true;
+    }catch(error){
+      musicOn=false;
+      console.warn("Music playback could not start:",error);
+    }
+  }else{
+    bgMusic.pause();
+    musicOn=false;
+  }
+  musicToggle.classList.toggle("active",musicOn);
+  musicToggle.setAttribute("aria-pressed",String(musicOn));
+});
+
+/* BACK BUTTON: LEFT CLICK = BROWSER BACK; RIGHT CLICK = PREVIOUS REFERRER */
+backButton.addEventListener("click",()=>{
+  if(window.history.length>1) window.history.back();
+  else window.location.href="index.html";
+});
+backButton.addEventListener("contextmenu",(event)=>{
+  event.preventDefault();
+  const previousPage=document.referrer;
+  if(previousPage && previousPage!==window.location.href){
+    window.location.href=previousPage;
+  }else if(window.history.length>1){
+    window.history.back();
+  }else{
+    window.location.href="index.html";
+  }
+});
+
+/* MOTTO - NOW IN ENGLISH */
+const titles=[
+ ['fas fa-bolt','I know you can do it Julie, You will be Successful'],
+ ['fas fa-crown','You are a beautiful QUEEN JULIE'],
+ ['fas fa-money-bill','You will become rich Julie'],
+ ['fas fa-heart','I Love you Julie']
+]
+const t=titles[Math.random()*titles.length|0]
+motto.innerHTML=`<i class="${t[0]}"></i>${t[1]}`
+
+</script>
+
+</body>
+</html>
