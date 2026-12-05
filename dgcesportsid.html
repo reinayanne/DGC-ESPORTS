@@ -1,5 +1,6 @@
 
 
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -358,21 +359,22 @@ window.DGCPhoto=(()=>{
         <button class="btn" id="parseBtn">EXTRACT &amp; FILL</button>
         <button class="btn ghost" id="sampleFormBtn">LOAD SAMPLE</button>
       </div>
+      <div class="hint" style="margin-top:8px">Paste or drop a text member form here. Each new form is read again automatically. Save, Copy and Download record the member before clearing the form.</div>
       <div class="status" id="docStatus" role="status" aria-live="polite"></div>
     </div>
 
     <div class="panel">
       <h2>03 · REVIEW &amp; EDIT FIELDS</h2>
-      <label class="f" for="fName">NAME</label><input type="text" id="fName" value="REINAYANNE">
+      <label class="f" for="fName">NAME</label><input type="text" id="fName">
       <div class="grid2">
-        <div><label class="f" for="fId">ID NUMBER</label><input type="text" id="fId" value="269754640"></div>
-        <div><label class="f" for="fRoles">ROLES</label><input type="text" id="fRoles" value="JUNGLER" list="mlbbRoleOptions" autocomplete="off" aria-describedby="mlbbValidation"></div>
+        <div><label class="f" for="fId">ID NUMBER</label><input type="text" id="fId"></div>
+        <div><label class="f" for="fRoles">ROLES</label><input type="text" id="fRoles" list="mlbbRoleOptions" autocomplete="off" aria-describedby="mlbbValidation"></div>
       </div>
       <div class="grid2">
-        <div><label class="f" for="fAddr">COUNTRY</label><input type="text" id="fAddr" value="PHILIPPINES"></div>
-        <div><label class="f" for="fIssue">DATE STARTED</label><input type="text" id="fIssue" placeholder="2025FEB28" value="2025FEB28"></div>
+        <div><label class="f" for="fAddr">COUNTRY</label><input type="text" id="fAddr"></div>
+        <div><label class="f" for="fIssue">DATE STARTED</label><input type="text" id="fIssue" placeholder="2025FEB28"></div>
       </div>
-      <label class="f" for="fBirth">GAME</label><input type="text" id="fBirth" placeholder="MOBILE LEGENDS" value="MOBILE LEGENDS">
+      <label class="f" for="fBirth">GAME</label><input type="text" id="fBirth" placeholder="MOBILE LEGENDS">
       <div class="sep"></div>
       <div class="grid2">
         <div><label class="f" for="fBirthdate">BIRTHDATE · RECORD ONLY</label><input type="text" id="fBirthdate" placeholder="FEBRUARY 28, 2005"></div>
@@ -476,7 +478,7 @@ function loadTemplateImages(){
 
 /* ---------- PHOTO ---------- */
 function loadPhoto(file){
-  if(!file)return;
+  if(!file||actionBusy)return;
   if(!/^image\/(jpeg|png|webp)$/i.test(file.type)){ $('saveStatus').textContent='Choose a JPG, PNG or WEBP photo.';return; }
   ++draftRevision;const version=++photoVersion;photoLoading=true;const rd=new FileReader();
   const fail=()=>{if(version!==photoVersion)return;photoLoading=false;$('saveStatus').textContent='Photo could not be opened.';};
@@ -524,8 +526,8 @@ function resetCrop(){
 }
 function wirePhoto(){
   const dz=$('photoDrop'),inp=$('photoInput');
-  dz.onclick=()=>inp.click();
-  dz.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inp.click();}};
+  dz.onclick=()=>{if(!actionBusy)inp.click();};
+  dz.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!actionBusy)inp.click();}};
   inp.onchange=e=>{loadPhoto(e.target.files[0]);inp.value='';};
   ['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('over');}));
   ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('over');}));
@@ -549,7 +551,7 @@ function wirePhoto(){
   $('panY').oninput=e=>{state.panY=+e.target.value;renderPhoto();};
   ['zoom','panX','panY'].forEach(id=>{$(id).addEventListener('input',()=>{if(state.photo){photoChanged=true;scheduleDraft();}});$(id).addEventListener('change',()=>{if(state.photo)photoEdited();});});
   const layer=$('photoLayer');let drag=null;
-  layer.addEventListener('pointerdown',e=>{if(!state.photo)return;
+  layer.addEventListener('pointerdown',e=>{if(actionBusy||!state.photo)return;
     drag={x:e.clientX,y:e.clientY,px:state.panX,py:state.panY};
     layer.setPointerCapture(e.pointerId);layer.classList.add('dragging');});
   layer.addEventListener('pointermove',e=>{if(!drag)return;
@@ -590,16 +592,16 @@ function parseDate(str){
   return String(str).trim().toUpperCase();
 }
 function parseDetails(text){
-  const lines=String(text||'').split(/\r?\n/),out={};let pending=null;
+  const lines=String(text||'').replace(/\r\n?/g,'\n').split('\n'),out={};let pending=null;const assign=(key,value)=>{if((key==='name'||key==='id')&&out[key]&&String(out[key]).trim().toUpperCase()!==String(value).trim().toUpperCase())out.conflict=true;out[key]=value;};
   for(const raw of lines){
-    const line=raw.trim();if(!line)continue;
+    const line=raw.replace(/[\u200B-\u200D\uFEFF]/g,'').trim();if(!line)continue;
     const whole=normalizeLabel(line);
-    if(whole.includes('dgcesportsmembersform'))continue;
+    if(whole.includes('dgcesportsmembersform')||['forid','forrecords','forrecord'].includes(whole)){pending=null;continue;}
     const colon=line.search(/[:：]/);let key=null,value='';
     if(colon>0){key=aliasLookup[normalizeLabel(line.slice(0,colon))]||null;if(key)value=line.slice(colon+1).trim();}
     if(!key&&aliasLookup[whole]){key=aliasLookup[whole];value='';}
-    if(key){if(value){out[key]=value;pending=null;}else pending=key;continue;}
-    if(pending){out[pending]=line;pending=null;}
+    if(key){if(value){assign(key,value);pending=null;}else pending=key;continue;}
+    if(pending){assign(pending,line);pending=null;}
   }
   if(out.name)out.name=out.name.toUpperCase();
   if(out.address)out.address=out.address.toUpperCase();
@@ -613,12 +615,50 @@ function parseDetails(text){
 }
 function applyParsed(d){
   const map={name:'fName',id:'fId',roles:'fRoles',address:'fAddr',issue:'fIssue',game:'fBirth',birthdate:'fBirthdate',rank:'fRank',social:'qrUrl'},filled=[];
-  for(const k in map){
-    // Never inherit a rank or role from a previous player when extracting a new form.
-    if(k==='roles'||k==='rank'){$(map[k]).value=d[k]||'';state.dirty[map[k]]=false;if(d[k])filled.push(k.toUpperCase());continue;}
-    if(d[k]&&!state.dirty[map[k]]){$(map[k]).value=d[k];filled.push(k.toUpperCase());}
+  const oldId=$('fId').value.trim(),newId=String(d.id||'').trim();
+  const loaded=editingUid?savedMembers.find(m=>m.uid===editingUid):null;
+  const sameLoaded=!!(loaded&&String(loaded.id)===newId);
+  // A different ID is a new transaction, never an edit of the last UID.
+  if((requestedEdit&&!requestedEditLoaded)||(loaded&&!sameLoaded)||(oldId&&oldId!==newId)){
+    const incoming=$('pasteBox').value;
+    persistDraft();
+    if(editingUid)forgetDraft(editingUid);
+    editingUid=null;requestedEditLoaded=true;setEditURL('');++photoVersion;photoLoading=false;photoChanged=false;state.photo=null;state.photoImg=null;photoCache=null;photoCacheSource=null;resetCrop();
+    $('showQr').checked=true;$('savedMembers').value='';$('photoInput').value='';$('pasteBox').value=incoming;
   }
-  updatePreview();return filled;
+  state.dirty={};
+  for(const [k,id] of Object.entries(map)){
+    // A full imported form replaces old values. Empty optional fields stay empty.
+    $(id).value=d[k]||'';if(d[k])filled.push(k.toUpperCase());
+  }
+  updatePreview();scheduleDraft();return filled;
+}
+let formReadVersion=0;
+function extractForm(){
+  if(actionBusy)return false;
+  const st=$('docStatus'),t=$('pasteBox').value.trim();
+  if(!t){st.textContent='Paste or drop the DGC Esports Members Form first.';return false;}
+  const d=parseDetails(t);
+  if(d.conflict){st.textContent='More than one player form detected. Please import one player at a time.';return false;}
+  if(!d.name||!d.id){st.textContent='Could not find both In Game Name and ID Number. Check the labels or complete the form.';return false;}
+  const filled=applyParsed(d);
+  if(!validateMLBB('docStatus'))return false;
+  st.textContent='Extracted: '+filled.join(', ')+'. Review the fields, then Save, Copy or Download.';
+  return true;
+}
+function acceptFormText(text){if(actionBusy)return;++formReadVersion;++draftRevision;$('pasteBox').value=String(text||'');extractForm();scheduleDraft();}
+function wireFormReader(){
+  const box=$('pasteBox');
+  box.addEventListener('paste',e=>{if(actionBusy)return;const text=e.clipboardData?.getData('text/plain');if(!text)return;const parsed=parseDetails(text);if(parsed.name||parsed.id){e.preventDefault();acceptFormText(text);}});
+  box.addEventListener('dragover',e=>{e.preventDefault();box.classList.add('over');});
+  box.addEventListener('dragleave',()=>box.classList.remove('over'));
+  box.addEventListener('drop',async e=>{
+    e.preventDefault();box.classList.remove('over');if(actionBusy)return;
+    const version=++formReadVersion, file=e.dataTransfer?.files?.[0];
+    if(file){if(!(/\.txt$/i.test(file.name)||file.type==='text/plain')){$('docStatus').textContent='Drop a plain text (.txt) member form here, or paste its text.';return;}try{const text=await file.text();if(version===formReadVersion&&!actionBusy)acceptFormText(text);}catch(err){$('docStatus').textContent='Unable to read this text file. Please paste the form instead.';}return;}
+    const text=e.dataTransfer?.getData('text/plain');if(text)acceptFormText(text);
+  });
+  box.addEventListener('input',()=>{++formReadVersion;});
 }
 
 /* ---------- STRICT MLBB RANK & SINGLE-ROLE VALIDATION ---------- */
@@ -667,14 +707,17 @@ function wireForm(){
 }
 
 /* ---------- QR ---------- */
+let qrGeneration=0;
 function refreshQR(){
+  const generation=++qrGeneration;
+  $('qrImg').removeAttribute('href');$('qrImg').removeAttributeNS('http://www.w3.org/1999/xlink','href');
   const show=$('showQr').checked,url=$('qrUrl').value.trim(),visible=show&&url?'visible':'hidden';
   $('qrImg').setAttribute('visibility',visible);$('qrBg').setAttribute('visibility',visible);state.qrCanvas=null;
   if(!(show&&url&&window.QRCode))return;
   try{
     const holder=document.createElement('div');
     new QRCode(holder,{text:url,width:256,height:256,colorDark:'#050505',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
-    setTimeout(()=>{const c=holder.querySelector('canvas');if(c){state.qrCanvas=c;$('qrImg').setAttribute('href',c.toDataURL());}},60);
+    const c=holder.querySelector('canvas');if(c){state.qrCanvas=c;$('qrImg').setAttribute('href',c.toDataURL());}else setTimeout(()=>{if(generation!==qrGeneration)return;const cv=holder.querySelector('canvas');if(cv){state.qrCanvas=cv;$('qrImg').setAttribute('href',cv.toDataURL());}},60);
   }catch(e){}
 }
 
@@ -705,12 +748,9 @@ async function waitForPreviewReady(){
 function svgImage(href,x,y,w,h,extra=''){
   return '<image href="'+href+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" preserveAspectRatio="none" '+extra+'/>';
 }
-async function downloadPNG(){
-  const st=$('dlStatus'),btn=$('downloadBtn');
-  if(!validateMLBB('dlStatus'))return;
-  if(typeof saveMemberRecord==='function' && $('fName').value.trim() && $('fId').value.trim()){if(saveMemberRecord()===false)return;window.renderPlayerManagement?.();}
+async function exportMemberPNG(){
+  const st=$('dlStatus');
   st.textContent='Preparing the live preview for high-resolution export…';
-  btn.disabled=true;
   try{
     await loadTemplateImages();
     await waitForPreviewReady();
@@ -748,10 +788,11 @@ async function downloadPNG(){
     const svgBlob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});
     const svgUrl=URL.createObjectURL(svgBlob);
     try{
-      const image=new Image();image.src=svgUrl;
+      const image=new Image();
       await new Promise((resolve,reject)=>{
         image.onload=resolve;
         image.onerror=()=>reject(new Error('The browser could not render the live preview. Try Chrome or Edge.'));
+        image.src=svgUrl;
       });
       if(image.decode) await image.decode().catch(()=>{});
       const canvas=document.createElement('canvas');
@@ -768,12 +809,13 @@ async function downloadPNG(){
       a.download='DGC-ID-'+($('fName').value.trim()||'PLAYER').replace(/\s+/g,'-')+'.png';
       document.body.appendChild(a);a.click();a.remove();
       setTimeout(()=>URL.revokeObjectURL(url),5000);
-      st.textContent='Done — PNG downloaded at 2820 × 4000 pixels.';
+      return true;
     }finally{URL.revokeObjectURL(svgUrl);}
   }catch(err){
     console.error('PNG export failed:',err);
     st.textContent='Export error: '+(err && err.message ? err.message : 'Unknown error. Please try again.');
-  }finally{btn.disabled=false;}
+      return false;
+  }
 }
 
 /* ---------- MEMBER RECORDS (FORM DATA ONLY; ID ARTWORK UNCHANGED) ---------- */
@@ -831,10 +873,14 @@ function saveMemberRecord(){
   try{d.photo=photoChanged?compressedPhoto():(existing?.photo||state.photo||'');}catch(e){$('saveStatus').textContent='Could not prepare the player photo.';return false;}
   d.crop=(!photoChanged&&!editingUid&&existing?.photo)?(existing.crop||{zoom:1,panX:0,panY:0}):{zoom:state.zoom,panX:state.panX,panY:state.panY};
   if(existing){d.uid=existing.uid;d.createdAt=existing.createdAt;}else{d.uid=(crypto.randomUUID?crypto.randomUUID():'member-'+Date.now());d.createdAt=new Date().toISOString();}
-  d.updatedAt=new Date().toISOString();d.photoUpdatedAt=photoChanged||!existing||d.photo!==(existing?.photo||'')?d.updatedAt:(existing.photoUpdatedAt||existing.updatedAt||d.updatedAt);DGCPhoto.save(d);
+  d.updatedAt=new Date().toISOString();d.photoUpdatedAt=photoChanged||!existing||d.photo!==(existing?.photo||'')?d.updatedAt:(existing.photoUpdatedAt||existing.updatedAt||d.updatedAt);
+  if(!editingUid&&existing&&existing.name.trim().toUpperCase()!==d.name.trim().toUpperCase()&&!confirm('ID '+d.id+' is already registered to '+existing.name+'. Update that existing record?'))return false;
   if(index>=0)savedMembers[index]=d;else savedMembers.push(d);
-  if(!persistMembers())return false;
-  if(!editingUid)forgetDraft('');editingUid=d.uid;setEditURL(d.uid);photoChanged=false;persistDraft();refreshSavedMembers(d.uid);$('saveStatus').textContent=(existing?'Updated ':'Saved ')+d.name+' · ID '+d.id+'. Shared with DGC Esports Players Management.';return true;
+  const accepted=persistMembers();DGCPhoto.save(d);
+  // Even when storage is temporarily full, keep the form and UID for a safe retry.
+  const actual=savedMembers.find(m=>m.uid===d.uid&&m.updatedAt===d.updatedAt);
+  if(!accepted&&!actual){$('saveStatus').textContent='Record could not be saved. Your form has been kept.';return false;}
+  if(!editingUid)forgetDraft('');editingUid=d.uid;setEditURL(d.uid);photoChanged=false;persistDraft();refreshSavedMembers(d.uid);return d;
 }
 function loadMemberRecord(restore=true){
   const m=savedMembers.find(x=>x.uid===$('savedMembers').value);if(!m){$('saveStatus').textContent='Choose a saved member first.';return;}
@@ -850,29 +896,78 @@ function deleteMemberRecord(){
   savedMembers=savedMembers.filter(x=>x.uid!==uid);if(!persistMembers())return;forgetDraft(uid);if(editingUid===uid)clearMemberForm();refreshSavedMembers();$('saveStatus').textContent='Deleted '+m.name+' from saved member records.';
 }
 function clearMemberForm(){
-  ++draftRevision;clearTimeout(draftTimer);forgetDraft(editingUid);forgetDraft('');editingUid=null;setEditURL('');requestedEditLoaded=true;++photoVersion;photoLoading=false;photoChanged=false;state.photo=null;state.photoImg=null;resetCrop();
+  ++draftRevision;++formReadVersion;clearTimeout(draftTimer);draftTimer=null;forgetDraft(editingUid);forgetDraft('');editingUid=null;setEditURL('');requestedEditLoaded=true;++photoVersion;photoLoading=false;photoChanged=false;state.photo=null;state.photoImg=null;photoCache=null;photoCacheSource=null;state.dirty={};$('photoInput').value='';$('savedMembers').value='';resetCrop();
   ['fName','fId','fRoles','fAddr','fIssue','fBirth','fBirthdate','fRank','qrUrl'].forEach(id=>{$(id).value='';state.dirty[id]=false;});
-  $('showQr').checked=true;$('pasteBox').value='';updatePreview();writeDraft(DRAFT_ACTIVE,{uid:'',stamp:Date.now()});$('saveStatus').textContent='Form cleared. Saved records were not deleted.';
+  $('showQr').checked=true;$('pasteBox').value='';$('docStatus').textContent='';$('dlStatus').textContent='';updatePreview();writeDraft(DRAFT_ACTIVE,{uid:'',stamp:Date.now()});$('saveStatus').textContent='Form cleared. Saved records were not deleted.';
+}
+
+let actionBusy=false;
+function lockActions(locked){
+  actionBusy=locked;
+  if(locked){
+    const controls=[...document.querySelectorAll('main input,main textarea,main select,main button')];
+    lockedControls=controls.map(el=>[el,el.disabled]);controls.forEach(el=>el.disabled=true);
+    $('photoDrop').style.pointerEvents='none';$('photoLayer').style.pointerEvents='none';
+  }else{for(const [el,was] of lockedControls)el.disabled=was;lockedControls=[];$('photoDrop').style.pointerEvents='';$('photoLayer').style.pointerEvents='';}
+}
+let lockedControls=[];
+function memberText(m){return ['DGC ESPORTS MEMBERS FORM','In Game Name: '+m.name,'ID Number: '+m.id,'Roles (isa lang): '+m.roles,'Country: '+m.country,'Date Started: '+m.dateStarted,'Game: '+m.game,'Socmed Link (for QR): '+m.social,'Birthdate: '+m.birthdate,'Current Rank: '+m.currentRank].join('\n');}
+async function confirmDurableMember(m){
+  if(!window.DGCShared?.recordDurability)return false;
+  const end=Date.now()+10000;
+  do{
+    const status=window.DGCShared.recordDurability(m.uid,m.updatedAt);
+    if(status)return status;
+    if(!window.DGCShared.canSync())return false;
+    await new Promise(resolve=>setTimeout(resolve,200));
+  }while(Date.now()<end);
+  return false;
+}
+async function finishMemberAction(kind){
+  if(actionBusy)return;
+  lockActions(true);
+  const st=$('saveStatus'),dl=$('dlStatus');
+  try{
+    const record=saveMemberRecord();
+    if(!record){if(kind!=='save')dl.textContent=st.textContent;return;}
+    st.textContent='Recording '+record.name+'…';
+    let durable=window.DGCShared?.recordDurability(record.uid,record.updatedAt);
+    // Invoke clipboard immediately while the click gesture is active, but only
+    // when the record is already durable. If not durable, require another click.
+    if(kind==='copy'&&!durable){
+      durable=await confirmDurableMember(record);
+      const msg=durable?'Record saved. Click Copy again to copy details.':'Save not confirmed. Form retained. Check connection or free browser storage.';
+      st.textContent=msg;dl.textContent=msg;return;
+    }
+    if(!durable)durable=await confirmDurableMember(record);
+    if(!durable){st.textContent='Save not confirmed. Form retained. Check Firebase connection or browser storage, then retry.';dl.textContent=st.textContent;return;}
+    const sync=durable==='cloud'?'Firebase saved':'Saved in shared browser records; Firebase sync pending';
+    st.textContent=sync+' — '+record.name+' · ID '+record.id+'.';
+    if(kind==='copy'){
+      try{await navigator.clipboard.writeText(memberText(record));}catch(e){dl.textContent='Record saved, but clipboard permission was denied. Form retained for retry.';return;}
+    }else if(kind==='download'){
+      if(!await exportMemberPNG()){st.textContent=sync+'. PNG export failed; form retained for retry.';return;}
+    }
+    // No reset before persistence and the requested action both succeed.
+    clearMemberForm();refreshSavedMembers(record.uid);window.renderPlayerManagement?.();
+    const message=(kind==='copy'?'Copied ID details. ':kind==='download'?'PNG download started (2820 × 4000). ':'')+sync+' — '+record.name+' · ID '+record.id+'. Ready for next member.';
+    st.textContent=message;dl.textContent=message;
+  }catch(e){console.error('Member action failed',e);st.textContent='Unable to complete the action. Form retained; retry after checking storage and connection.';dl.textContent=st.textContent;}
+  finally{lockActions(false);if(!$('fId').value)$('pasteBox').focus();}
 }
 
 /* ---------- WIRING ---------- */
 window.addEventListener('DOMContentLoaded',()=>{
   loadTemplateImages().catch(()=>{$('dlStatus').textContent='Template artwork could not be loaded.';});
   wirePhoto();wireForm();
-  $('parseBtn').onclick=()=>{
-    const t=$('pasteBox').value.trim(),st=$('docStatus');
-    if(!t){st.textContent='Paste the DGC Esports Members Form first.';return;}
-    const d=parseDetails(t),filled=applyParsed(d);scheduleDraft();
-    if(!validateMLBB('docStatus'))return;
-    st.textContent=filled.length?('Extracted: '+filled.join(', ')+'. Review the fields, then save the member record.'):'No recognized fields found. Please check the form labels.';
-  };
+  wireFormReader();$('parseBtn').onclick=extractForm;
   $('sampleFormBtn').onclick=()=>{$('pasteBox').value='📋 𝗗𝗚𝗖 𝗘𝗦𝗣𝗢𝗥𝗧𝗦 𝗠𝗘𝗠𝗕𝗘𝗥𝗦 𝗙𝗢𝗥𝗠\n\n𝗡𝗮𝗺𝗲: REINAYANNE\n𝗜𝗗 𝗡𝘂𝗺𝗯𝗲𝗿: 269754640\n𝗥𝗼𝗹𝗲𝘀: JUNGLER\n𝗖𝗼𝘂𝗻𝘁𝗿𝘆: PHILIPPINES\n𝗗𝗮𝘁𝗲 𝗦𝘁𝗮𝗿𝘁𝗲𝗱: 2025FEB28\n𝗚𝗮𝗺𝗲: MOBILE LEGENDS\n\n𝗕𝗶𝗿𝘁𝗵𝗱𝗮𝘁𝗲: FEBRUARY 28, 2005\n𝗖𝘂𝗿𝗿𝗲𝗻𝘁 𝗥𝗮𝗻𝗸: MYTHICAL IMMORTAL\n\n𝗦𝗼𝗰𝗺𝗲𝗱 𝗟𝗶𝗻𝗸 (𝗳𝗼𝗿 𝗤𝗥): https://facebook.com/player';};
-  $('saveMemberBtn').onclick=saveMemberRecord;
+  $('saveMemberBtn').onclick=()=>finishMemberAction('save');
   $('loadMemberBtn').onclick=()=>{persistDraft();loadMemberRecord();};
   $('deleteMemberBtn').onclick=deleteMemberRecord;
   $('clearFormBtn').onclick=clearMemberForm;
   refreshSavedMembers(editingUid||'');
-  $('downloadBtn').onclick=downloadPNG;
+  $('downloadBtn').onclick=()=>finishMemberAction('download');
   $('pvZoom').oninput=e=>{$('stage').style.transform='scale('+e.target.value+')';};
   $('stage').style.transform='scale(1)';
   window.addEventListener('resize',renderPhoto);updatePreview();
@@ -1244,7 +1339,7 @@ const t=titles[Math.random()*titles.length|0]
 $('motto').innerHTML=`<i class="${t[0]}"></i>${t[1]}`
 
 
- $('copyIdDetailsBtn')?.addEventListener('click',async()=>{if(!validateMLBB('dlStatus'))return;if(typeof saveMemberRecord==='function'&&$('fName').value.trim()&&$('fId').value.trim()&&saveMemberRecord()===false)return;const lines=['DGC ESPORTS MEMBERS FORM','In Game Name: '+$('fName').value,'ID Number: '+$('fId').value,'Roles (isa lang): '+$('fRoles').value,'Country: '+$('fAddr').value,'Date Started: '+$('fIssue').value,'Game: '+$('fBirth').value,'Socmed Link (for QR): '+$('qrUrl').value,'Birthdate: '+$('fBirthdate').value,'Current Rank: '+$('fRank').value];try{await navigator.clipboard.writeText(lines.join('\n'));$('dlStatus').textContent='Copied ID details and saved player record.';}catch(e){$('dlStatus').textContent='Clipboard permission unavailable; player record saved.'}window.renderPlayerManagement?.();});
+ $('copyIdDetailsBtn')?.addEventListener('click',()=>finishMemberAction('copy'));
  function records(){return savedMembers}
  function renderPlayerManagement(){const rows=$('pmRows');if(!rows)return;const q=($('pmSearch')?.value||'').toLowerCase();const data=records().filter(m=>[m.name,m.id,m.roles,m.country,m.currentRank,m.game,m.birthdate,m.dateStarted,m.social].join(' ').toLowerCase().includes(q));rows.innerHTML='';data.forEach((m,i)=>{const tr=document.createElement('tr');tr.style.borderBottom='1px solid rgba(217,182,74,.18)';const vals=[i+1,m.teamName||'', '<button class="btn ghost pm-load" data-uid="'+m.uid+'">LOAD</button>',m.currentRank||'',m.dateStarted||'',m.uid||'',m.id||'',m.name||'',m.country||'',m.game||'',m.birthdate||''];tr.innerHTML='<td style="padding:8px"><input type="checkbox" class="pm-check" value="'+String(m.uid||'').replace(/"/g,'&quot;')+'"></td>'+vals.map(v=>'<td style="padding:8px;white-space:nowrap">'+v+'</td>').join('');rows.appendChild(tr);});rows.querySelectorAll('.pm-load').forEach(b=>b.addEventListener('click',()=>{const m=records().find(x=>x.uid===b.dataset.uid);if(!m)return;const sel=$('savedMembers');if(sel)sel.value=m.uid;document.getElementById('loadMemberBtn')?.click();window.scrollTo({top:0,behavior:'smooth'});}));}
  window.renderPlayerManagement=renderPlayerManagement;
@@ -1309,7 +1404,16 @@ async function write(){if(!ready||!connected||failed||!ref)return;const batch=pe
 async function flush(){if(busy||!ready||!connected||failed||!Object.keys(pending()).length)return;busy=true;try{if(navigator.locks?.request)await navigator.locks.request(KEY+'-cloud-write',write);else await write();setStatus('Firebase synced')}catch(e){failed=true;setStatus('Local records retained — cloud sync unavailable');console.warn('DGC workspace sync',e)}finally{busy=false;if(!failed&&connected&&ready&&Object.keys(pending()).length)flush()}}
 function attach(){if(ref)ref.off();ready=false;failed=false;ref=db.ref(path);ref.on('value',snap=>{remote=snap.val()||{};ready=true;failed=false;merge(true);setStatus('Firebase connected');flush()},e=>{failed=true;setStatus('Local records retained — Firebase read unavailable');console.warn('DGC workspace sync',e)})}
 async function start(){if(starting)return;starting=true;try{if(!db){const base='https://www.gstatic.com/firebasejs/10.14.1/';if(!window.firebase)await loadScript(base+'firebase-app-compat.js');if(!firebase.auth)await loadScript(base+'firebase-auth-compat.js');if(!firebase.database)await loadScript(base+'firebase-database-compat.js');const app=firebase.apps.find(a=>a.options.projectId===config.projectId)||firebase.initializeApp(config);auth=app.auth();db=app.database();db.ref('.info/connected').on('value',s=>{connected=s.val()===true;if(connected)flush()})}if(!auth.currentUser)await auth.signInAnonymously();attach()}catch(e){setStatus('Local records retained — Firebase unavailable');console.warn('DGC workspace sync',e);if(!retryTimer&&navigator.onLine)retryTimer=setTimeout(()=>{retryTimer=null;start()},30000)}finally{starting=false}}
-window.DGCShared={get:()=>copy(current),capture,commitId,subscribe(fn){apply=fn;merge()},status:'Local workspace'};
+function recordDurability(uid,updatedAt){
+ const key='members/'+idKey(uid),matches=entry=>{const m=parse(entry);return m&&String(m.uid)===String(uid)&&m.updatedAt===updatedAt};
+ const queued=pending()[key],stored=get(PREFIX+key,null),cloud=remote?.members?.[idKey(uid)];
+ if(matches(cloud)&&(!queued||matches(queued)))return 'cloud';
+ if(matches(stored)&&queued?.token===stored.token)return 'local';
+ // If an in-memory queue failed due to quota, try again after draft cleanup or a prior cloud acknowledgment.
+ if(queued&&matches(queued)&&memory[key]&&put(PREFIX+key,queued)){delete memory[key];flush();return 'local';}
+ return false;
+}
+window.DGCShared={get:()=>copy(current),capture,commitId,recordDurability,canSync:()=>Boolean(ready&&connected&&!failed),subscribe(fn){apply=fn;merge()},status:'Local workspace'};
 window.addEventListener('storage',e=>{if(e.key===KEY||e.key?.startsWith(PREFIX)){merge();flush()}});window.addEventListener('online',()=>{if(!ready||failed)start();else flush()});
 // Apply existing cached records immediately; Firebase refreshes when authorized.
 merge();start();
